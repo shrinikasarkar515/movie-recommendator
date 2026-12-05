@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Movie Recommender</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#12141c;color:#eef0f6}
+  main{max-width:760px;margin:auto;padding:32px 16px}
+  form{display:flex;gap:8px}
+  input{flex:1;min-width:0;padding:12px;font-size:16px;border-radius:8px;border:1px solid #3a3f55;background:#1b1e2a;color:inherit}
+  button{padding:12px 18px;font-size:16px;border:0;border-radius:8px;background:#f5b301;color:#12141c;font-weight:600;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .card{display:block;background:#1b1e2a;border-radius:10px;padding:14px;color:inherit;text-decoration:none}
+  .card:hover{outline:2px solid #f5b301}
+  .card span{color:#f5b301}
+  small{color:#a5abc0}
+  .error{color:#ff8f8f}
+</style></head><body><main>
+<h1>🎬 Movie Recommender</h1><p>Enter a movie you like and get similar ones.</p>
+<form id="f"><input id="q" list="titles" placeholder="e.g. 3 Idiots" required autocomplete="off"><datalist id="titles"></datalist><button>Recommend</button></form>
+<div id="out"></div>
+</main><script>
+const movies = [["3 Idiots", "comedy drama college friendship engineering students education"], ["Chhichhore", "comedy drama college friendship engineering students hostel"], ["Zindagi Na Milegi Dobara", "comedy drama friendship road trip adventure"], ["Dil Chahta Hai", "comedy drama friendship romance youth"], ["Dangal", "drama sports wrestling family biography"], ["Chak De India", "drama sports hockey team patriotism"], ["MS Dhoni The Untold Story", "drama sports cricket biography"], ["Lagaan", "drama sports cricket village patriotism history"], ["Uri The Surgical Strike", "action war army patriotism"], ["Shershaah", "action war army patriotism biography"], ["Drishyam", "thriller crime mystery family police"], ["Andhadhun", "thriller crime mystery dark comedy"], ["Kahaani", "thriller mystery crime woman investigation"], ["Interstellar", "science fiction space adventure family drama"], ["The Martian", "science fiction space survival adventure"], ["Inception", "science fiction thriller dream action mystery"], ["The Dark Knight", "action crime thriller superhero"], ["Avengers Endgame", "action superhero science fiction adventure team"], ["Toy Story", "animation comedy friendship family adventure"], ["Finding Nemo", "animation family adventure ocean comedy"], ["Queen", "comedy drama woman travel self discovery"], ["Swades", "drama patriotism village science return"], ["Rang De Basanti", "drama patriotism youth friendship history"], ["Taare Zameen Par", "drama family children education school"], ["Super 30", "drama education students teacher biography"], ["Hera Pheri", "comedy money crime friendship"], ["Munna Bhai MBBS", "comedy drama medical college friendship"], ["PK", "comedy drama science fiction religion satire"], ["Barfi", "romance comedy drama love"], ["Jab We Met", "romance comedy travel love"], ["Yeh Jawaani Hai Deewani", "romance comedy friendship travel youth"], ["Dilwale Dulhania Le Jayenge", "romance drama family love travel"], ["Bhaag Milkha Bhaag", "drama sports running biography"], ["Mary Kom", "drama sports boxing woman biography"], ["83", "drama sports cricket team history"], ["Border", "action war army patriotism history"], ["Raazi", "thriller spy war patriotism woman"], ["Special 26", "thriller crime heist police"], ["Talaash", "thriller mystery crime police"], ["Stree", "horror comedy mystery village"], ["Tumbbad", "horror fantasy mystery village"], ["Bhool Bhulaiyaa", "horror comedy mystery family"], ["Baahubali", "action fantasy war kingdom family"], ["RRR", "action drama friendship patriotism history"], ["Gravity", "science fiction space survival thriller"], ["The Matrix", "science fiction action dream technology"], ["Iron Man", "action superhero science fiction technology"], ["Spider-Man", "action superhero adventure youth"], ["The Social Network", "drama biography technology college friendship"], ["Up", "animation family adventure comedy travel"], ["Coco", "animation family music fantasy adventure"], ["Inside Out", "animation family comedy drama children"], ["The Conjuring", "horror mystery family supernatural"], ["Titanic", "romance drama disaster ocean history"], ["La La Land", "romance drama music love"], ["Whiplash", "drama music students teacher"]];
+const docs = movies.map(m => m[1].split(" "));
+const df = {};
+docs.forEach(d => new Set(d).forEach(w => df[w] = (df[w] || 0) + 1));
+// TF-IDF vectors, normalised to length 1
+const vecs = docs.map(d => {
+  const v = {};
+  d.forEach(w => v[w] = (v[w] || 0) + 1);
+  for (const w in v) v[w] *= Math.log((1 + docs.length) / (1 + df[w])) + 1;
+  const n = Math.hypot(...Object.values(v));
+  for (const w in v) v[w] /= n;
+  return v;
+});
+// cosine similarity
+const cos = (a, b) => Object.keys(a).reduce((s, w) => s + a[w] * (b[w] || 0), 0);
+const clean = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const $ = id => document.getElementById(id);
+movies.forEach(m => $("titles").appendChild(new Option(m[0])));
+function show(name) {
+  const key = clean(name);
+  let i = movies.findIndex(m => clean(m[0]) === key);
+  if (i < 0 && key) i = movies.findIndex(m => clean(m[0]).includes(key));
+  $("out").innerHTML = "";
+  if (i < 0) { $("out").innerHTML = '<p class="error">Movie not found. Pick a name from the suggestions.</p>'; return; }
+  $("q").value = movies[i][0];
+  const top = vecs.map((v, j) => [j, cos(vecs[i], v)]).filter(x => x[0] !== i && x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  $("out").innerHTML = "<h2>Because you liked " + movies[i][0] + '</h2><div class="grid">' + top.map(([j, s]) =>
+    '<a class="card" href="#" data-t="' + movies[j][0] + '"><h3>' + movies[j][0] + "</h3><span>" + Math.round(s * 100) + "% match</span><br><small>Shared: " + docs[j].filter(w => docs[i].includes(w)).join(", ") + "</small></a>").join("") + "</div>";
+}
+$("f").onsubmit = e => { e.preventDefault(); show($("q").value); };
+$("out").onclick = e => { const c = e.target.closest(".card"); if (c) { e.preventDefault(); show(c.dataset.t); } };
+</script></body></html>
